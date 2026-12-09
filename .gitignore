@@ -1,5 +1,7 @@
 # Local runtime & user-specific state (never commit)
 backups/
+runtime/
+dist/
 patcher_config.json
 custom_presets.json
 .scratch/

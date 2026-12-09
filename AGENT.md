@@ -22,7 +22,8 @@ BFV-Tonga-AI-Patch/
 ├── schema/
 │   └── params.json               # 单一参数元数据真源（58 项参数、预设、101 项资产对照表）
 ├── scripts/
-│   └── patcher.py                # 补丁安装/校验/备份/还原、settings.txt 读写、TONGA 日志解析、自定义预设存储
+│   ├── patcher.py                # 补丁安装/校验/备份/还原、settings.txt 读写、TONGA 日志解析、自定义预设存储
+│   └── build_release.py          # 自动拉取官方 Python Embeddable 并打包免安装 win-x64 Release ZIP
 ├── gui/
 │   ├── server.py                 # 127.0.0.1 本地 ThreadingHTTPServer 与 JSON API
 │   └── static/
@@ -60,7 +61,7 @@ BFV-Tonga-AI-Patch/
 - `backups/vanilla_snapshot/` 仅在首次安装时创建，用于一键回退；绝不要提交到 Git。
 
 ### 4. Windows 批处理与编码规范
-- 所有 `.bat` 文件**禁止写入中文字符**且**必须使用 CRLF（`\r\n`）行尾**（受 `.gitattributes` 保护），中文提示统一交由 `patcher.py --friendly` 在 `chcp 65001` + `PYTHONUTF8=1` 下输出。
+- 所有 `.bat` 文件**禁止写入中文字符**且**必须使用 CRLF（`\r\n`）行尾**（受 `.gitattributes` 保护），优先调用同目录 `runtime\python.exe`（免安装版），缺失时再回退系统 `python`，中文提示统一交由 `patcher.py --friendly` 在 `chcp 65001` + `PYTHONUTF8=1` 下输出。
 
 ### 5. 前端 GUI 设计与防偏移约束
 - 保持冷矿石浅色战术制图视觉体系与 3 级正文排版，不堆砌装饰性徽章/嵌套卡片。
