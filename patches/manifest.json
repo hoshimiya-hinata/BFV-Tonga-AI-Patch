@@ -1,0 +1,498 @@
+{
+  "name": "BFV-Tonga-AI-Patch",
+  "version": "1.1.0",
+  "target_plugin": "Tonga-Bots",
+  "target_plugin_version": "0.1.0",
+  "overlay_files": [
+    "Shared/TunePresets.lua",
+    "Server/Tune.lua"
+  ],
+  "files": [
+    {
+      "path": "Shared/Config.lua",
+      "vanilla_sha256": "D164B9C3429FCC3DFC7A82347F70DDDFF882AD8F1193CF22D9720628299C580F",
+      "hunks": [
+        {
+          "id": "config_add_tune_block",
+          "desc": "Append Tonga-Bots-Tune difficulty & balance parameters with balanced defaults",
+          "find": "    -- Log every soldier's position every 2 s in Rush, for the trails page.\n    TrailLog = false,\n}\n\nreturn Config",
+          "replace": "    -- Log every soldier's position every 2 s in Rush, for the trails page.\n    TrailLog = false,\n\n    ---------------------------------------------------------------------------------------------------------------\n    -- Tonga-Bots-Tune (AI Balance & Anti-Tank Rework) - use `!bots preset <name>` or `!bots set <key> <val>`\n    ---------------------------------------------------------------------------------------------------------------\n    TunePreset = \"balanced\",\n\n    -- Module A: Infantry Aim & Firing\n    AimErrorScale = 2.8,\n    FarAimErrorMax = 2.0,\n    LeadAccuracy = 0.65,\n    EnablePitchTrim = false,\n    ReactionTimeScale = 1.6,\n    TurnRate = 2.6,\n    BurstPauseScale = 1.45,\n    HeadOnlySightRange = 30.0,\n\n    -- Module B: Spotting & Concealment\n    EngageRange = 65.0,\n    AttackerRange = 100.0,\n    ViewConeDeg = 96.0,\n    NoticeTimeScale = 1.7,\n    NoticeFarExtra = 0.6,\n    ProneNoticeMult = 3.2,\n    ProneMaxSpotRange = 42.0,\n    StillNoticeMult = 1.5,\n    HearingRange = 35.0,\n    TeamSpotSharing = false,\n    AutoWeaponRangeScale = 0.8,\n\n    -- Module C: Anti-Tank Rework\n    ATYieldToInfantryRange = 40.0,\n    ATHuntNeedsSight = true,\n    ATHuntRange = 55.0,\n    ATViewConeDeg = 120.0,\n    ATNoticeDelay = 2.0,\n    ATMaxAttackersPerTank = 2,\n    ATRocketMaxRange = 42.0,\n    ATRocketErrorRad = 0.055,\n    ATLeadAccuracy = 0.45,\n    ATRocketCooldown = 20.0,\n    LungeMineRange = 18.0,\n    ATGrenadeRange = 16.0,\n    AllowATMine = false,\n    ATTargetsTransports = false,\n    AssaultArmourShare = 0.35,\n    ATMineEquipChance = 0.10,\n    LungeMineEquipChance = 0.0,\n\n    -- Module D: Vehicle Main Gun & Mounted MG\n    TankSoldierRange = 100.0,\n    TankArmourRange = 190.0,\n    TankAimErrorRad = 0.025,\n    TankFireCooldownScale = 1.4,\n    GunnerFireRange = 85.0,\n    StationaryMgRange = 85.0,\n    GunnerWobbleScale = 1.8,\n\n    -- Module E: Loadout & Class Restrictions + Optional Human Damage Scale\n    BannedWeapons = \"\",\n    BannedGadgets = \"\",\n    BanAssault = false,\n    BanMedic = false,\n    BanSupport = false,\n    BanRecon = false,\n    BotDamageToHumanScale = 1.0,\n\n    -- Module F: Objectives, Tank Advance & Cave/Route Unstuck\n    MaxGuardRatio = 0.10,\n    GuardUncontestedFlags = false,\n    PushIntoCaptureZone = true,\n    TankStopToFightRange = 55.0,\n    TankAdvanceWhenParked = true,\n    FlankRouteChance = 0.78,\n    AvoidSquadPathReuse = true,\n    CaveUnstuckBoost = true,\n}\n\nreturn Config"
+        }
+      ]
+    },
+    {
+      "path": "Server/init.lua",
+      "vanilla_sha256": "6F7D0934DC0F96FF4B1F0F7C9E6CD3050602F4FB4D99CA8AF1B7401F116A2AC5",
+      "hunks": [
+        {
+          "id": "init_require_tune",
+          "desc": "Require Tune module in Server/init.lua",
+          "find": "local Log = require('Log')\nlocal BotManager = require('BotManager')",
+          "replace": "local Log = require('Log')\nlocal Tune = require('Tune')\nlocal BotManager = require('BotManager')"
+        },
+        {
+          "id": "init_reset_tune",
+          "desc": "Reset Tune per-round state on Level:Loaded",
+          "find": "    Perception.ResetLast()\n    WindowTest.Reset()",
+          "replace": "    Perception.ResetLast()\n    Tune.Reset()\n    WindowTest.Reset()"
+        }
+      ]
+    },
+    {
+      "path": "Server/Commands.lua",
+      "vanilla_sha256": "5D2615CC732271F1CAB27202D0612FAEFAF53BA5A58116C8702F6ADAFD73A604",
+      "hunks": [
+        {
+          "id": "commands_require_tune",
+          "desc": "Require Tune module in Commands.lua",
+          "find": "local Log = require('Log')\nlocal Report = require('Report')",
+          "replace": "local Log = require('Log')\nlocal Report = require('Report')\nlocal Tune = require('Tune')"
+        },
+        {
+          "id": "commands_admin_preset",
+          "desc": "Protect preset command with adminOnly",
+          "find": "local adminOnly = { set = true, reset = true, add = true, kickall = true }",
+          "replace": "local adminOnly = { set = true, reset = true, add = true, kickall = true, preset = true }"
+        },
+        {
+          "id": "commands_add_preset_tune_stats",
+          "desc": "Add !bots preset, !bots tune, and !bots stats commands and update help",
+          "find": "function commands.help(player)\n    reply(player, PREFIX .. \" report <what happened> | perf | settings\")\n    if isAdmin(player) then\n        reply(player, PREFIX .. \" set <setting> <value> | reset <setting|all> | add <count> [team] | kickall\")\n    end\nend",
+          "replace": "function commands.preset(player, args)\n    if not args or args == \"\" then\n        reply(player, \"current preset: \" .. tostring(Config.TunePreset) .. \" | available: \" .. table.concat(Tune.PresetNames(), \", \"))\n        return\n    end\n    local applied, meta = Tune.ApplyPreset(args)\n    if not applied then\n        reply(player, tostring(meta))\n        return\n    end\n    save()\n    Log.Notice(string.format(\"%s applied preset %s\", tostring(player.name), applied))\n    reply(player, string.format(\"preset -> %s (%s)\", applied, meta and meta.label or applied))\nend\n\nfunction commands.tune(player)\n    reply(player, Tune.SummaryLine())\nend\n\nfunction commands.stats(player)\n    reply(player, Tune.LiveStatsLine())\nend\n\nfunction commands.help(player)\n    reply(player, PREFIX .. \" report <what happened> | perf | settings | tune | stats\")\n    if isAdmin(player) then\n        reply(player, PREFIX .. \" preset <name> | set <setting> <value> | reset <setting|all> | add <count> [team] | kickall\")\n    end\nend"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/Aiming.lua",
+      "vanilla_sha256": "196863A13DF800641A354C58B6B1C34FFD92DD08143420B5FEE026CBD74F873F",
+      "hunks": [
+        {
+          "id": "aiming_require_tune",
+          "desc": "Require Tune in Aiming.lua",
+          "find": "local Perception = require('Perception')",
+          "replace": "local Perception = require('Perception')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "aiming_watch_turnrate",
+          "desc": "Use configurable TurnRate in Aiming.Watch",
+          "find": "    local step = Aiming.TURN_RATE * deltaTime\n    steer.viewYaw = Aiming.Wrap(steer.viewYaw + math.clamp(math.atan2(cross, facing), -step, step))",
+          "replace": "    local step = Tune.TurnRate() * deltaTime\n    steer.viewYaw = Aiming.Wrap(steer.viewYaw + math.clamp(math.atan2(cross, facing), -step, step))"
+        },
+        {
+          "id": "aiming_lead_and_turnrate",
+          "desc": "Scale velocity lead, bearing feed-forward, and TurnRate in Aiming.Aim",
+          "find": "    if engaged then\n        local flight = math.sqrt(horizontal * horizontal + dy * dy) / math.max(combat.bulletSpeed, 100)\n        dx += combat.targetVelX * flight\n        dz += combat.targetVelZ * flight\n        dy += 0.5 * combat.bulletGravity * flight * flight\n        horizontal = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)\n    end",
+          "replace": "    if engaged then\n        local flight = math.sqrt(horizontal * horizontal + dy * dy) / math.max(combat.bulletSpeed, 100)\n        local leadScale = Tune.LeadScale()\n        dx += combat.targetVelX * flight * leadScale\n        dz += combat.targetVelZ * flight * leadScale\n        dy += 0.5 * combat.bulletGravity * flight * flight\n        horizontal = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)\n    end"
+        },
+        {
+          "id": "aiming_aim_step_bearing",
+          "desc": "Use Tune.TurnRate and LeadScale in Aiming.Aim",
+          "find": "    local step = Aiming.TURN_RATE * deltaTime\n    -- Damped (80 ms time constant; the full error per tick overshoots since the body trails a tick), plus the target's\n    -- bearing rate as feed-forward so a mover isn't trailed. Capped at the turn rate.\n    local gain = 1 - math.exp(-deltaTime / 0.08)\n    local bearingRate = engaged and (dirX * combat.targetVelZ - dirZ * combat.targetVelX) / math.max(horizontal, 1) or 0",
+          "replace": "    local step = Tune.TurnRate() * deltaTime\n    -- Damped (80 ms time constant; the full error per tick overshoots since the body trails a tick), plus the target's\n    -- bearing rate as feed-forward so a mover isn't trailed. Capped at the turn rate.\n    local gain = 1 - math.exp(-deltaTime / 0.08)\n    local bearingRate = engaged and (dirX * combat.targetVelZ - dirZ * combat.targetVelX) / math.max(horizontal, 1) * Tune.LeadScale() or 0"
+        },
+        {
+          "id": "aiming_draw_shot_error",
+          "desc": "Apply FarAimFactor and AimErrorScale in Aiming.DrawShotError",
+          "find": "    local rangeSteady = 1 - 0.45 * math.clamp((distance - 30) / 40, 0, 1)\n    combat.aimErrorTargetYaw = Aiming.Normal(sigma * 0.18 * rangeSteady)\n    combat.aimErrorTargetPitch = Aiming.Normal(sigma * 0.18 * rangeSteady)\n    return sigma * 0.18 * rangeSteady",
+          "replace": "    local rangeFactor = Tune.FarAimFactor(distance)\n    local finalSigma = sigma * 0.18 * rangeFactor * Tune.AimErrorScale()\n    combat.aimErrorTargetYaw = Aiming.Normal(finalSigma)\n    combat.aimErrorTargetPitch = Aiming.Normal(finalSigma)\n    return finalSigma"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/Firing.lua",
+      "vanilla_sha256": "8235595043274DFD6260AD7321401DE3335827111EF5597CD94B498FB49B61FC",
+      "hunks": [
+        {
+          "id": "firing_require_tune",
+          "desc": "Require Tune in Firing.lua",
+          "find": "local BadGoals = require('../Movement/BadGoals')",
+          "replace": "local BadGoals = require('../Movement/BadGoals')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "firing_pitch_trim_gate",
+          "desc": "Allow disabling learned pitch trim",
+          "find": "local function learnTrim(bot, combat, gun, distance)\n    local aimPoint = combat.aimPoint",
+          "replace": "local function learnTrim(bot, combat, gun, distance)\n    if not Tune.EnablePitchTrim() then\n        return\n    end\n    local aimPoint = combat.aimPoint"
+        },
+        {
+          "id": "firing_burst_pause_scale",
+          "desc": "Scale burst pause between automatic bursts",
+          "find": "        -- Pause between bursts, longer at range so recoil settles; a semi / bolt shooter re-aims a little.\n        combat.burstPause = automatic and 0.25 + math.random() * 0.25 + distance * 0.008 or math.random() * 0.15",
+          "replace": "        -- Pause between bursts, longer at range so recoil settles; a semi / bolt shooter re-aims a little.\n        combat.burstPause = (automatic and (0.25 + math.random() * 0.25 + distance * 0.008) or (math.random() * 0.15)) * Tune.BurstPauseScale()"
+        },
+        {
+          "id": "firing_reaction_scale",
+          "desc": "Scale initial engagement reaction timer",
+          "find": "        combat.reactionTimer = (0.20 + u * 0.15) * (1 - near) + (0.25 + u * 0.35 + distance * 0.004) * near",
+          "replace": "        combat.reactionTimer = ((0.20 + u * 0.15) * (1 - near) + (0.25 + u * 0.35 + distance * 0.004) * near) * Tune.ReactionScale()"
+        },
+        {
+          "id": "firing_recoil_cut_pause_scale",
+          "desc": "Scale recoil-cut burst pause",
+          "find": "                combat.burstPause = 0.25 + math.random() * 0.25 + distance * 0.008\n                Stats.Add(\"recoilBurstCuts\")",
+          "replace": "                combat.burstPause = (0.25 + math.random() * 0.25 + distance * 0.008) * Tune.BurstPauseScale()\n                Stats.Add(\"recoilBurstCuts\")"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/Perception.lua",
+      "vanilla_sha256": "34BCC25F60C197C792E82D603D5273D1DE506026A11A5F65DAC391B3C2856A27",
+      "hunks": [
+        {
+          "id": "perception_require_tune",
+          "desc": "Require Tune in Perception.lua",
+          "find": "local Stats = require('../Stats')",
+          "replace": "local Stats = require('../Stats')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "perception_team_spot_sharing",
+          "desc": "Gate team spot sharing on Config.TeamSpotSharing",
+          "find": "function Perception.NoteSpotted(team, soldier)\n    spotted[soldier.id] = { team = team, position = soldier.position, at = Clock.now }\nend\n\n-- The nearest enemy `team`'s bots saw in the last `maxAge` s within `maxDistance` m of `near`, or nil.\nfunction Perception.NearestSpotted(team, near, maxAge, maxDistance)",
+          "replace": "function Perception.NoteSpotted(team, soldier)\n    if not Tune.TeamSpotSharing() then\n        return\n    end\n    spotted[soldier.id] = { team = team, position = soldier.position, at = Clock.now }\nend\n\n-- The nearest enemy `team`'s bots saw in the last `maxAge` s within `maxDistance` m of `near`, or nil.\nfunction Perception.NearestSpotted(team, near, maxAge, maxDistance)\n    if not Tune.TeamSpotSharing() then\n        return nil\n    end"
+        },
+        {
+          "id": "perception_update_motion",
+          "desc": "Track soldier horizontal speeds once per snapshot for stationary concealment",
+          "find": "        entry.firing = state ~= nil and Clock.now - state.lastShot < 0.5\n    end\n    return alive",
+          "replace": "        entry.firing = state ~= nil and Clock.now - state.lastShot < 0.5\n    end\n    Tune.UpdateMotion(alive)\n    return alive"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/Targeting.lua",
+      "vanilla_sha256": "AC6860C1F5E88CCA3339C2B4C3F51B93EA176556364A32851580B8D90C5644E3",
+      "hunks": [
+        {
+          "id": "targeting_require_tune",
+          "desc": "Require Tune in Targeting.lua",
+          "find": "local Aiming = require('Aiming')",
+          "replace": "local Aiming = require('Aiming')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "targeting_ranges_cone_prone_hearing",
+          "desc": "Apply configurable EngageRange, AttackerRange, ViewCone, ProneMaxSpotRange, HearingRange",
+          "find": "        local isAttacker = combat.attackerTimer > 0 and soldier.id == combat.attackerId\n        if distance >= (isAttacker and ATTACKER_RANGE or ENGAGE_RANGE) then\n            continue\n        end\n        local isCurrent = soldier.id == combat.targetId and combat.targetVisible\n        local cosAngle = horizontalTo > 1e-3 and (fwdX * hx + fwdZ * hz) / horizontalTo or 1\n        local inCone = cosAngle > VIEW_CONE_COS\n        -- Gunfire heard: within 30 m any way, 50 m toward the bot's goal. No 50 m in Rush: bots heading to the MCOM\n        -- turned to gunfire constantly and stopped to watch.\n        local towardObjective = false\n        if objective and horizontalTo > 1e-3 and not rush then\n            local ox, oz = objective.x - feet.x, objective.z - feet.z\n            towardObjective = hx * ox + hz * oz > 0.5 * horizontalTo * math.max(math.sqrt(ox * ox + oz * oz), 1e-3)\n        end\n        if soldier.firing and horizontalTo < (towardObjective and HEARING_RANGE or 30) and horizontalTo < heardDistance then\n            heard, heardDistance = soldier, horizontalTo\n        end",
+          "replace": "        local isAttacker = combat.attackerTimer > 0 and soldier.id == combat.attackerId\n        if distance >= (isAttacker and Tune.AttackerRange() or Tune.EngageRange()) then\n            continue\n        end\n        if Tune.IsProneConcealed(Perception.IsProne(soldier.pose), soldier.firing, isAttacker, distance) then\n            continue\n        end\n        local isCurrent = soldier.id == combat.targetId and combat.targetVisible\n        local cosAngle = horizontalTo > 1e-3 and (fwdX * hx + fwdZ * hz) / horizontalTo or 1\n        local inCone = cosAngle > Tune.ViewConeCos()\n        -- Gunfire heard: within 30 m any way, 50 m toward the bot's goal. No 50 m in Rush: bots heading to the MCOM\n        -- turned to gunfire constantly and stopped to watch.\n        local towardObjective = false\n        if objective and horizontalTo > 1e-3 and not rush then\n            local ox, oz = objective.x - feet.x, objective.z - feet.z\n            towardObjective = hx * ox + hz * oz > 0.5 * horizontalTo * math.max(math.sqrt(ox * ox + oz * oz), 1e-3)\n        end\n        if soldier.firing and horizontalTo < Tune.HearingRange(towardObjective) and horizontalTo < heardDistance then\n            heard, heardDistance = soldier, horizontalTo\n        end"
+        },
+        {
+          "id": "targeting_head_only_range",
+          "desc": "Use configurable HeadOnlySightRange",
+          "find": "            -- Only its head shows over cover, clear of sight and fire, within 80 m: seen, aimed at the head.\n            if candidate.distance < 80 then",
+          "replace": "            -- Only its head shows over cover, clear of sight and fire, within HeadOnlySightRange: seen, aimed at the head.\n            if candidate.distance < Tune.HeadOnlySightRange() then"
+        },
+        {
+          "id": "targeting_notice_need",
+          "desc": "Use Tune.NoticeNeed for notice delay, far penalty, prone & stationary concealment",
+          "find": "            local need = 0.1 + best.distance * 0.008\n            if Perception.IsProne(soldier.pose) then\n                need *= 2\n            end",
+          "replace": "            local isAttackerNow = combat.attackerTimer > 0 and soldier.id == combat.attackerId\n            local need = Tune.NoticeNeed(best.distance, Perception.IsProne(soldier.pose), soldier.id, soldier.firing, isAttackerNow)"
+        },
+        {
+          "id": "targeting_scan_aim_error",
+          "desc": "Scale per-scan initial aim error by AimErrorScale",
+          "find": "    combat.aimErrorTargetYaw = Aiming.Normal(Aiming.AIM_ERROR_SIGMA)\n    combat.aimErrorTargetPitch = Aiming.Normal(Aiming.AIM_ERROR_SIGMA)",
+          "replace": "    local scanSigma = Aiming.AIM_ERROR_SIGMA * Tune.AimErrorScale()\n    combat.aimErrorTargetYaw = Aiming.Normal(scanSigma)\n    combat.aimErrorTargetPitch = Aiming.Normal(scanSigma)"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/Weapon.lua",
+      "vanilla_sha256": "D947B99AAD077129A5C1CA6999B2D7629A82884E61FE514D269893F816F7A4A1",
+      "hunks": [
+        {
+          "id": "weapon_require_tune",
+          "desc": "Require Tune in Weapon.lua",
+          "find": "local Stats = require('../Stats')",
+          "replace": "local Stats = require('../Stats')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "weapon_auto_range_scale",
+          "desc": "Scale automatic weapon hold-fire range",
+          "find": "    if combat.gunAutomatic and (combat.falloffEnd or 0) > 0 then\n        return math.max(70.0, combat.falloffEnd * 2.0)\n    end",
+          "replace": "    if combat.gunAutomatic and (combat.falloffEnd or 0) > 0 then\n        return math.max(70.0, combat.falloffEnd * 2.0) * Tune.AutoWeaponRangeScale()\n    end"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/Combat.lua",
+      "vanilla_sha256": "6E70A2BFE9185F6D8B1A0FF09B99051F6C38BF58898A29ADA50C9AF96F4E9CBF",
+      "hunks": [
+        {
+          "id": "combat_require_tune",
+          "desc": "Require Tune in Combat.lua",
+          "find": "local Supplies = require('../Supplies')",
+          "replace": "local Supplies = require('../Supplies')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "combat_release_at_claim_on_reset",
+          "desc": "Release any anti-tank concurrency claim when a bot respawns/resets",
+          "find": "    local antiTank, freshAntiTank = bot.antiTank, AntiTank.NewState()\n    freshAntiTank.cooldown, freshAntiTank.lungeCooldown = antiTank.cooldown, antiTank.lungeCooldown\n    bot.antiTank = freshAntiTank\nend",
+          "replace": "    local antiTank, freshAntiTank = bot.antiTank, AntiTank.NewState()\n    freshAntiTank.cooldown, freshAntiTank.lungeCooldown = antiTank.cooldown, antiTank.lungeCooldown\n    bot.antiTank = freshAntiTank\n    if bot.player then\n        Tune.ReleaseVehicle(bot.player.id)\n    end\nend"
+        },
+        {
+          "id": "combat_at_yield_to_infantry",
+          "desc": "Allow infantry engagement to take priority over starting new anti-tank actions",
+          "find": "    -- Infantry against armour (AntiTank.lua).\n    local mode, goal, sprint = AntiTank.Update(bot, soldier, combat, me, deltaTime)\n    if mode then\n        return mode, goal, sprint\n    end\n\n    combat.suppression = math.max(0, combat.suppression - 0.35 * deltaTime)\n    combat.attackerTimer -= deltaTime\n    combat.lastSeenTimer -= deltaTime\n    combat.proneHold -= deltaTime\n    Targeting.TakeHits(bot, combat, alive, me)\n    local target = Targeting.Update(bot, combat, deltaTime, alive, me, objective)\n    local visible = target ~= nil and combat.targetVisible == true",
+          "replace": "    local yieldRange = Tune.ATYieldRange()\n    if yieldRange <= 0 or AntiTank.Busy(bot) then\n        -- Infantry against armour (AntiTank.lua).\n        local mode, goal, sprint = AntiTank.Update(bot, soldier, combat, me, deltaTime)\n        if mode then\n            return mode, goal, sprint\n        end\n    end\n\n    combat.suppression = math.max(0, combat.suppression - 0.35 * deltaTime)\n    combat.attackerTimer -= deltaTime\n    combat.lastSeenTimer -= deltaTime\n    combat.proneHold -= deltaTime\n    Targeting.TakeHits(bot, combat, alive, me)\n    local target = Targeting.Update(bot, combat, deltaTime, alive, me, objective)\n    local visible = target ~= nil and combat.targetVisible == true\n    if yieldRange > 0 and not AntiTank.Busy(bot) then\n        local closeInfantry = false\n        if visible and target then\n            local tp = target.position\n            local dx, dz = tp.x - feet.x, tp.z - feet.z\n            closeInfantry = (dx * dx + dz * dz) <= (yieldRange * yieldRange)\n        end\n        if not closeInfantry then\n            local mode, goal, sprint = AntiTank.Update(bot, soldier, combat, me, deltaTime)\n            if mode then\n                return mode, goal, sprint\n            end\n        end\n    end"
+        },
+        {
+          "id": "combat_damage_hook_scale",
+          "desc": "Optional AI-to-human damage scaling in Soldier:Damage hook",
+          "find": "    Hooks:Install(\"Soldier:Damage\", 0, function(hook, soldier, info, giverInfo)\n        onDamage(soldier, info, giverInfo)\n    end)",
+          "replace": "    Hooks:Install(\"Soldier:Damage\", 0, function(hook, soldier, info, giverInfo)\n        onDamage(soldier, info, giverInfo)\n        Tune.ScaleBotDamageToHuman(hook, soldier, info, giverInfo, getBot)\n    end)"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/AntiTank.lua",
+      "vanilla_sha256": "749287F76A911218CDCF9E459D09DF71E599ACA763BB1E552B0A21405A9EFFE0",
+      "hunks": [
+        {
+          "id": "at_require_tune",
+          "desc": "Require Tune in AntiTank.lua",
+          "find": "local Governor = require('../Governor')",
+          "replace": "local Governor = require('../Governor')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "at_enemy_target_and_cone",
+          "desc": "Filter transports and apply AT view cone + sight memory in enemyArmour",
+          "find": "local function enemyTarget(v, teamId)\n    local t = (v.type or \"\"):lower()\n    return (v.armour or t:find(\"/veh_transport_\", 1, true) ~= nil or t:find(\"/veh_halftrack_\", 1, true) ~= nil)\n        and v.crewTeam ~= 0 and v.crewTeam ~= teamId\nend\n\n-- The nearest crewed enemy armour or transport in sight between `near` and `far` metres, or nil.\nlocal function enemyArmour(bot, me, near, far)\n    local best, bestD = nil, far\n    for _, v in ipairs(Vehicles.List()) do\n        if enemyTarget(v, bot.player.teamId) then\n            local p = v.position\n            local d = math.sqrt((p.x - me.feet.x) ^ 2 + (p.z - me.feet.z) ^ 2)\n            if d > near and d < bestD and inSight(me.feet + vector.create(0, EYE_HEIGHT, 0), p + vector.create(0, 1.5, 0)) then\n                best, bestD = v, d\n            end\n        end\n    end\n    return best, bestD\nend",
+          "replace": "local function enemyTarget(v, teamId)\n    local isTransport = false\n    if Tune.ATTargetsTransports() then\n        local t = (v.type or \"\"):lower()\n        isTransport = t:find(\"/veh_transport_\", 1, true) ~= nil or t:find(\"/veh_halftrack_\", 1, true) ~= nil\n    end\n    return (v.armour or isTransport) and v.crewTeam ~= 0 and v.crewTeam ~= teamId\nend\n\n-- The nearest crewed enemy armour or transport in sight between `near` and `far` metres, or nil.\nlocal function enemyArmour(bot, me, near, far)\n    local best, bestD = nil, far\n    for _, v in ipairs(Vehicles.List()) do\n        if enemyTarget(v, bot.player.teamId) then\n            local p = v.position\n            local d = math.sqrt((p.x - me.feet.x) ^ 2 + (p.z - me.feet.z) ^ 2)\n            if d > near and d < bestD and Tune.ATInViewCone(me, p) and inSight(me.feet + vector.create(0, EYE_HEIGHT, 0), p + vector.create(0, 1.5, 0)) then\n                Tune.NoteVehicleSeen(bot.player.teamId, bot.player.id, v.id)\n                best, bestD = v, d\n            end\n        end\n    end\n    return best, bestD\nend"
+        },
+        {
+          "id": "at_rocket_lead_and_error",
+          "desc": "Apply ATLeadAccuracy and ATRocketErrorRad in updateRocket",
+          "find": "    for _ = 1, 2 do\n        local _, t = missilePitch(s.missile, math.max(math.sqrt((aimX - me.feet.x) ^ 2 + (aimZ - me.feet.z) ^ 2), 0.5), height)\n        flight = t\n        aimX, aimZ = r.point.x + r.velocityX * flight, r.point.z + r.velocityZ * flight\n    end\n    local pitch = missilePitch(s.missile, math.max(math.sqrt((aimX - me.feet.x) ^ 2 + (aimZ - me.feet.z) ^ 2), 0.5), height)\n    local facing = face(bot, me, aimX - me.feet.x, aimZ - me.feet.z, Aiming.PITCH_SIGN * pitch, 1.5, deltaTime)",
+          "replace": "    local leadScale = math.clamp(Config.ATLeadAccuracy ~= nil and Config.ATLeadAccuracy or 1.0, 0.0, 1.5)\n    for _ = 1, 2 do\n        local _, t = missilePitch(s.missile, math.max(math.sqrt((aimX - me.feet.x) ^ 2 + (aimZ - me.feet.z) ^ 2), 0.5), height)\n        flight = t\n        aimX, aimZ = r.point.x + r.velocityX * flight * leadScale, r.point.z + r.velocityZ * flight * leadScale\n    end\n    local pitch = missilePitch(s.missile, math.max(math.sqrt((aimX - me.feet.x) ^ 2 + (aimZ - me.feet.z) ^ 2), 0.5), height)\n    local tx, tz = aimX - me.feet.x, aimZ - me.feet.z\n    local ey, ep = r.errYaw or 0.0, r.errPitch or 0.0\n    if ey ~= 0.0 then\n        local c, sn = math.cos(ey), math.sin(ey)\n        tx, tz = tx * c - tz * sn, tx * sn + tz * c\n    end\n    local facing = face(bot, me, tx, tz, Aiming.PITCH_SIGN * (pitch + ep), 1.5, deltaTime)"
+        },
+        {
+          "id": "at_rocket_release_claim",
+          "desc": "Release AT concurrency claim when rocket ends",
+          "find": "        s.rocket = nil\n    end\n    return true",
+          "replace": "        s.rocket = nil\n        Tune.ReleaseVehicle(bot.player.id)\n    end\n    return true"
+        },
+        {
+          "id": "at_lunge_release_claim",
+          "desc": "Release AT concurrency claim when lunge ends",
+          "find": "        action.selectWeapon = 1\n        s.lunge = nil\n        return \"hold\"",
+          "replace": "        action.selectWeapon = 1\n        s.lunge = nil\n        Tune.ReleaseVehicle(bot.player.id)\n        return \"hold\""
+        },
+        {
+          "id": "at_update_gating",
+          "desc": "Apply configurable AT ranges, notice delay, concurrency cap, mine toggle, rocket error/cooldown, and sight-gated hunt",
+          "find": "    -- Armour searches cast sight rays, so they run at the target scan's rate (Governor), not every tick.\n    s.armourScan -= deltaTime\n    local scan = s.armourScan <= 0\n    if scan then\n        s.armourScan = Governor.ScanInterval()\n    end\n\n    -- An AT grenade at armour 6-25 m away.\n    if not reviving and Grenades.CanAntiTank(bot, soldier) then\n        local target = scan and enemyArmour(bot, me, 6, 25)\n        if target and Grenades.TryAntiTank(bot, soldier, target.position + vector.create(0, 1.0, 0),\n            \"an AT grenade at \" .. (target.type:match(\"[^/]+$\") or target.type)) then\n            Stats.Add(\"atGrenadesAtArmour\")\n            ArmourHits.NoteShot(bot, \"AT grenade\", target.type:match(\"[^/]+$\") or target.type)\n            Grenades.Update(bot, soldier, me, deltaTime)\n            return \"hold\"\n        end\n    end\n\n    -- A lunge mine at armour within 45 m.\n    local lungeSlot = slotOf(bot, isLunge)\n    if scan and not s.lunge and not s.mine and not reviving and lungeSlot and s.lungeCooldown <= 0 and Weapon.SlotRounds(soldier, lungeSlot) > 0 then\n        local target, d = enemyArmour(bot, me, 0, 45)\n        if target and not Game:IsOutsideCombatArea(target.position, bot.player.teamId) then\n            s.lunge = { slot = lungeSlot, vehicleId = target.id, typeName = target.type:match(\"[^/]+$\") or target.type, elapsed = 0.0,\n                countBefore = Weapon.SlotRounds(soldier, lungeSlot) }\n            Stats.Add(\"lungeCharges\")\n            Log.Limited(\"lunge start\", string.format(\"%s charging %s with a lunge mine, %.0f m away\", bot.name, s.lunge.typeName, d))\n        end\n    end\n    if s.lunge then\n        local mode, goal = updateLunge(bot, soldier, me, deltaTime)\n        return mode, goal, true\n    end\n\n    -- An AT mine on an enemy armour route, with nobody in sight.\n    local mineSlot = slotOf(bot, isMine)\n    if not s.mine and not reviving and mineSlot and s.mineCooldown <= 0 and not combat.targetVisible",
+          "replace": "    -- Armour searches cast sight rays, so they run at the target scan's rate (Governor), not every tick.\n    s.armourScan -= deltaTime\n    local scan = s.armourScan <= 0\n    local scanDt = Governor.ScanInterval()\n    if scan then\n        s.armourScan = scanDt\n    end\n\n    -- An AT grenade at armour 6-ATGrenadeRange m away.\n    local atGrenadeMax = Config.ATGrenadeRange ~= nil and Config.ATGrenadeRange or 25.0\n    if atGrenadeMax > 6 and not reviving and Grenades.CanAntiTank(bot, soldier) then\n        local target = scan and enemyArmour(bot, me, 6, atGrenadeMax)\n        if target and Tune.CheckATNotice(bot.player.id, target.id, scanDt) and Tune.CanClaimVehicle(bot.player.teamId, target.id, bot.player.id)\n            and Grenades.TryAntiTank(bot, soldier, target.position + vector.create(0, 1.0, 0),\n            \"an AT grenade at \" .. (target.type:match(\"[^/]+$\") or target.type)) then\n            Tune.ClaimVehicle(bot.player.teamId, target.id, bot.player.id, 3.0)\n            Stats.Add(\"atGrenadesAtArmour\")\n            ArmourHits.NoteShot(bot, \"AT grenade\", target.type:match(\"[^/]+$\") or target.type)\n            Grenades.Update(bot, soldier, me, deltaTime)\n            return \"hold\"\n        end\n    end\n\n    -- A lunge mine at armour within LungeMineRange m.\n    local lungeSlot = slotOf(bot, isLunge)\n    local lungeMax = Config.LungeMineRange ~= nil and Config.LungeMineRange or 45.0\n    if scan and lungeMax > 0 and not s.lunge and not s.mine and not reviving and lungeSlot and s.lungeCooldown <= 0 and Weapon.SlotRounds(soldier, lungeSlot) > 0 then\n        local target, d = enemyArmour(bot, me, 0, lungeMax)\n        if target and not Game:IsOutsideCombatArea(target.position, bot.player.teamId)\n            and Tune.CheckATNotice(bot.player.id, target.id, scanDt)\n            and Tune.CanClaimVehicle(bot.player.teamId, target.id, bot.player.id) then\n            Tune.ClaimVehicle(bot.player.teamId, target.id, bot.player.id, 15.0)\n            s.lunge = { slot = lungeSlot, vehicleId = target.id, typeName = target.type:match(\"[^/]+$\") or target.type, elapsed = 0.0,\n                countBefore = Weapon.SlotRounds(soldier, lungeSlot) }\n            Stats.Add(\"lungeCharges\")\n            Log.Limited(\"lunge start\", string.format(\"%s charging %s with a lunge mine, %.0f m away\", bot.name, s.lunge.typeName, d))\n        end\n    end\n    if s.lunge then\n        local mode, goal = updateLunge(bot, soldier, me, deltaTime)\n        return mode, goal, true\n    end\n\n    -- An AT mine on an enemy armour route, with nobody in sight.\n    local mineSlot = slotOf(bot, isMine)\n    if Config.AllowATMine ~= false and not s.mine and not reviving and mineSlot and s.mineCooldown <= 0 and not combat.targetVisible"
+        },
+        {
+          "id": "at_rocket_and_hunt_gating",
+          "desc": "Apply ATRocketMaxRange, ATRocketCooldown, ATRocketErrorRad, ATNoticeDelay, ATMaxAttackersPerTank, ATHuntRange, ATHuntNeedsSight",
+          "find": "    if scan and not reviving and launcherSlot and s.cooldown <= 0 and Weapon.SlotRounds(soldier, launcherSlot) > 0 then\n        local target, d = enemyArmour(bot, me, ROCKET_MIN, 60)\n        if target then\n            local read = readMissile(soldier, launcherSlot)\n            s.missile = read or { launch = 30.0, accel = 62.5, maxSpeed = 150.0, engineTime = 4.0, gravity = 2.45 }\n            local m = s.missile\n            Log.Limited(\"missile data\", string.format(\"%s launcher slot %d missile%s: %.0f m/s +%.1f m/s2 to %.0f for %.2f s, gravity %.2f\",\n                bot.name, launcherSlot, read and \"\" or \" (data not read - defaults)\", m.launch, m.accel, m.maxSpeed, m.engineTime, m.gravity))\n            s.cooldown = 6\n            s.rocket = { slot = launcherSlot, vehicleId = target.id, typeName = target.type:match(\"[^/]+$\") or target.type,\n                point = target.position + vector.create(0, 1.2, 0), velocityX = 0, velocityZ = 0, elapsed = 0.0,\n                countBefore = Weapon.SlotRounds(soldier, launcherSlot), bestFacing = -1 }\n            Stats.Add(\"rocketsStarted\")\n            Stats.Add(\"rocketsStarted_team\" .. bot.player.teamId)\n            Log.Limited(\"rocket start\", string.format(\"%s firing a rocket at %s %.0f m away (%d left)\", bot.name, s.rocket.typeName, d,\n                s.rocket.countBefore))\n            updateRocket(bot, soldier, me, deltaTime)\n            return \"hold\"\n        end\n    end\n    -- A loaded launcher and no soldier in sight: close in on crewed enemy armour within 120 m until 35 m, where the\n    -- rocket above takes it once in sight (otherwise bots walk past tanks and die to them).\n    if scan then\n        s.hunt = nil\n        if launcherSlot and not reviving and not combat.targetVisible and Weapon.SlotRounds(soldier, launcherSlot) > 0 then\n            local bestD = HUNT_RANGE\n            for _, v in ipairs(Vehicles.List()) do\n                if enemyTarget(v, bot.player.teamId) then\n                    local d = math.sqrt((v.position.x - me.feet.x) ^ 2 + (v.position.z - me.feet.z) ^ 2)\n                    if d < bestD and (d > HUNT_STOP or not enemyArmour(bot, me, ROCKET_MIN, 60)) then",
+          "replace": "    local rocketMax = Config.ATRocketMaxRange ~= nil and Config.ATRocketMaxRange or 60.0\n    if scan and rocketMax > ROCKET_MIN and not reviving and launcherSlot and s.cooldown <= 0 and Weapon.SlotRounds(soldier, launcherSlot) > 0 then\n        local target, d = enemyArmour(bot, me, ROCKET_MIN, rocketMax)\n        if target and Tune.CheckATNotice(bot.player.id, target.id, scanDt) and Tune.CanClaimVehicle(bot.player.teamId, target.id, bot.player.id) then\n            local read = readMissile(soldier, launcherSlot)\n            s.missile = read or { launch = 30.0, accel = 62.5, maxSpeed = 150.0, engineTime = 4.0, gravity = 2.45 }\n            local m = s.missile\n            Log.Limited(\"missile data\", string.format(\"%s launcher slot %d missile%s: %.0f m/s +%.1f m/s2 to %.0f for %.2f s, gravity %.2f\",\n                bot.name, launcherSlot, read and \"\" or \" (data not read - defaults)\", m.launch, m.accel, m.maxSpeed, m.engineTime, m.gravity))\n            s.cooldown = math.max(1.0, Config.ATRocketCooldown or 6.0)\n            local errYaw, errPitch = Tune.DrawRocketError()\n            Tune.ClaimVehicle(bot.player.teamId, target.id, bot.player.id, ROCKET_WINDOW + 1.0)\n            s.rocket = { slot = launcherSlot, vehicleId = target.id, typeName = target.type:match(\"[^/]+$\") or target.type,\n                point = target.position + vector.create(0, 1.2, 0), velocityX = 0, velocityZ = 0, elapsed = 0.0,\n                countBefore = Weapon.SlotRounds(soldier, launcherSlot), bestFacing = -1, errYaw = errYaw, errPitch = errPitch }\n            Stats.Add(\"rocketsStarted\")\n            Stats.Add(\"rocketsStarted_team\" .. bot.player.teamId)\n            Log.Limited(\"rocket start\", string.format(\"%s firing a rocket at %s %.0f m away (%d left)\", bot.name, s.rocket.typeName, d,\n                s.rocket.countBefore))\n            updateRocket(bot, soldier, me, deltaTime)\n            return \"hold\"\n        end\n    end\n    -- A loaded launcher and no soldier in sight: close in on crewed enemy armour within ATHuntRange m.\n    if scan then\n        s.hunt = nil\n        local huntRange = Config.ATHuntRange ~= nil and Config.ATHuntRange or HUNT_RANGE\n        if huntRange > 0 and launcherSlot and not reviving and not combat.targetVisible and Weapon.SlotRounds(soldier, launcherSlot) > 0 then\n            local bestD = huntRange\n            for _, v in ipairs(Vehicles.List()) do\n                if enemyTarget(v, bot.player.teamId) and Tune.WasVehicleSeen(bot.player.teamId, bot.player.id, v.id, 12.0)\n                    and Tune.CanClaimVehicle(bot.player.teamId, v.id, bot.player.id) then\n                    local d = math.sqrt((v.position.x - me.feet.x) ^ 2 + (v.position.z - me.feet.z) ^ 2)\n                    if d < bestD and (d > HUNT_STOP or not enemyArmour(bot, me, ROCKET_MIN, math.max(ROCKET_MIN + 1, rocketMax))) then"
+        }
+      ]
+    },
+    {
+      "path": "Server/BotSpawner.lua",
+      "vanilla_sha256": "9B10427C7312C6942C470E59F930EBA9A3A3BB14CF7285D080BC7E27CE13FB12",
+      "hunks": [
+        {
+          "id": "spawner_require_tune",
+          "desc": "Require Tune in BotSpawner.lua",
+          "find": "local Log = require('Log')\nlocal Stats = require('Stats')",
+          "replace": "local Log = require('Log')\nlocal Stats = require('Stats')\nlocal Tune = require('Tune')"
+        },
+        {
+          "id": "spawner_ban_weapons_and_mine_chances",
+          "desc": "Apply BannedWeapons/BannedGadgets filter and configurable AT mine/lunge chances",
+          "find": "                if not name:find(\"Z_Obsolete\", 1, true) and not name:find(\"/BF1_\", 1, true) then\n                    table.insert((name:match(\"[^/]+$\") or \"\"):find(\"^No\") and empty or options, weapon)\n                end\n            end\n        end\n        -- (A slot with only \"No...\" entries is left alone.)\n        if #options > 0 then\n            -- (Not the anti-air launcher when the kit offers another: bots need launchers against armour.)\n            if slot == 2 then\n                local notAir = {}\n                for _, weapon in ipairs(options) do\n                    if not tostring(weapon.Name):find(\"AntiAir\", 1, true) then\n                        table.insert(notAir, weapon)\n                    end\n                end\n                if #notAir > 0 then\n                    options = notAir\n                end\n            end\n            local pick = options[math.random(#options)]\n            -- Slot 5: one assault / support deploy in three takes the AT mine, another assault one in three the lunge\n            -- mine, and two scouts in three the spawn beacon (a plain random pick gave almost no mine carriers).\n            if slot == 5 then\n                local roll = math.random(0, 2)\n                local prefer = (class == \"Assault\" or class == \"Support\") and roll == 0 and \"AntiTank_Mine\"\n                    or class == \"Assault\" and roll == 1 and \"LungeMine\"\n                    or class == \"Recon\" and roll ~= 2 and \"SpawnBeacon\" or nil",
+          "replace": "                if not name:find(\"Z_Obsolete\", 1, true) and not name:find(\"/BF1_\", 1, true) then\n                    table.insert((name:match(\"[^/]+$\") or \"\"):find(\"^No\") and empty or options, weapon)\n                end\n            end\n        end\n        -- Apply BannedWeapons / BannedGadgets (falls back on slot 0 if every primary was banned).\n        if #options > 0 then\n            local allowed = {}\n            for _, weapon in ipairs(options) do\n                if not Tune.IsSlotAssetBanned(slot, tostring(weapon.Name)) then\n                    table.insert(allowed, weapon)\n                end\n            end\n            if #allowed > 0 or slot ~= 0 then\n                options = allowed\n            end\n        end\n        -- (A slot with only \"No...\" entries is left alone.)\n        if #options > 0 then\n            -- (Not the anti-air launcher when the kit offers another: bots need launchers against armour.)\n            if slot == 2 then\n                local notAir = {}\n                for _, weapon in ipairs(options) do\n                    if not tostring(weapon.Name):find(\"AntiAir\", 1, true) then\n                        table.insert(notAir, weapon)\n                    end\n                end\n                if #notAir > 0 then\n                    options = notAir\n                end\n            end\n            local pick = options[math.random(#options)]\n            -- Slot 5: configurable AT mine and lunge mine equip chances (vanilla: ~0.33 each).\n            if slot == 5 then\n                local r = math.random()\n                local mineP = math.clamp(Config.ATMineEquipChance ~= nil and Config.ATMineEquipChance or 0.33, 0.0, 1.0)\n                local lungeP = math.clamp(Config.LungeMineEquipChance ~= nil and Config.LungeMineEquipChance or 0.33, 0.0, 1.0)\n                local prefer = nil\n                if class == \"Assault\" then\n                    if r < mineP then\n                        prefer = \"AntiTank_Mine\"\n                    elseif r < mineP + lungeP then\n                        prefer = \"LungeMine\"\n                    end\n                elseif class == \"Support\" and r < mineP then\n                    prefer = \"AntiTank_Mine\"\n                elseif class == \"Recon\" and r < 0.67 then\n                    prefer = \"SpawnBeacon\"\n                end"
+        },
+        {
+          "id": "spawner_class_share_and_bans",
+          "desc": "Apply configurable AssaultArmourShare and BanAssault/Medic/Support/Recon",
+          "find": "    -- Enemy armour crewed: more assaults (the only class with a rocket launcher) and fewer scouts.\n    local targets = CLASS_TARGETS\n    for _, v in ipairs(Vehicles.List()) do\n        if v.armour and v.crewTeam ~= 0 and v.crewTeam ~= player.teamId then\n            targets = ARMOUR_CLASS_TARGETS\n            break\n        end\n    end\n    local order = {}\n    for _, class in ipairs(CLASSES) do\n        table.insert(order, { class = class, need = targets[class] - (counts[class] or 0) / (total + 1) + math.random() * 0.08 })\n    end",
+          "replace": "    -- Enemy armour crewed: configurable AssaultArmourShare (vanilla 0.50).\n    local targets = CLASS_TARGETS\n    for _, v in ipairs(Vehicles.List()) do\n        if v.armour and v.crewTeam ~= 0 and v.crewTeam ~= player.teamId then\n            local aShare = Tune.AssaultArmourShare()\n            local rest = math.max(0.0, 1.0 - aShare)\n            targets = { Assault = aShare, Medic = rest * 0.44, Support = rest * 0.40, Recon = rest * 0.16 }\n            break\n        end\n    end\n    local order = {}\n    for _, class in ipairs(CLASSES) do\n        if not Tune.IsClassBanned(class) then\n            table.insert(order, { class = class, need = targets[class] - (counts[class] or 0) / (total + 1) + math.random() * 0.08 })\n        end\n    end"
+        }
+      ]
+    },
+    {
+      "path": "Server/Combat/TankGun.lua",
+      "vanilla_sha256": "E9C6327D69140F08E2A76C15EFD6049E1691C5979017B0411A767F8E39A8C28F",
+      "hunks": [
+        {
+          "id": "tankgun_require_tune",
+          "desc": "Require Tune in TankGun.lua",
+          "find": "local ArmourHits = require('ArmourHits')",
+          "replace": "local ArmourHits = require('ArmourHits')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "tankgun_pick_ranges",
+          "desc": "Use configurable TankSoldierRange, TankArmourRange, GunnerFireRange, StationaryMgRange in pickTarget",
+          "find": "    local maxSoldierRange = mainGun and SOLDIER_RANGE or (fixedMount and STATIONARY_MG_RANGE or GUNNER_FIRE_RANGE)",
+          "replace": "    local maxSoldierRange = mainGun and Tune.TankSoldierRange() or (fixedMount and Tune.StationaryMgRange() or Tune.GunnerFireRange())"
+        },
+        {
+          "id": "tankgun_pick_armour_range",
+          "desc": "Use configurable TankArmourRange in pickTarget",
+          "find": "                if d <= ARMOUR_RANGE and (not fixedMount or withinMountArc(v, me, other.position, maxYaw, minPitch, maxPitch)) then",
+          "replace": "                if d <= Tune.TankArmourRange() and (not fixedMount or withinMountArc(v, me, other.position, maxYaw, minPitch, maxPitch)) then"
+        },
+        {
+          "id": "tankgun_gunner_wobble",
+          "desc": "Scale gunner MG wobble by GunnerWobbleScale",
+          "find": "            local baseSpread = (fixedMount and STATIONARY_WOBBLE_BASE or GUNNER_WOBBLE_BASE) + rangeScale * GUNNER_WOBBLE_RANGE_MAX\n            if firingNow then\n                baseSpread *= GUNNER_WOBBLE_FIRING\n            end",
+          "replace": "            local baseSpread = ((fixedMount and STATIONARY_WOBBLE_BASE or GUNNER_WOBBLE_BASE) + rangeScale * GUNNER_WOBBLE_RANGE_MAX) * Tune.GunnerWobbleScale()\n            if firingNow then\n                baseSpread *= GUNNER_WOBBLE_FIRING\n            end"
+        },
+        {
+          "id": "tankgun_gunner_fire_range",
+          "desc": "Use configurable gunner and stationary MG fire ranges",
+          "find": "        local maxFireRange = fixedMount and STATIONARY_MG_RANGE or GUNNER_FIRE_RANGE",
+          "replace": "        local maxFireRange = fixedMount and Tune.StationaryMgRange() or Tune.GunnerFireRange()"
+        },
+        {
+          "id": "tankgun_main_err_on_new_target",
+          "desc": "Draw tank main-gun aim spread on target acquisition",
+          "find": "            if g.engagedId ~= target.id then\n                g.targetSince = Clock.now\n                g.fightBlocked = 0.0 -- a new target: stop for it again",
+          "replace": "            if g.engagedId ~= target.id then\n                g.targetSince = Clock.now\n                g.fightBlocked = 0.0 -- a new target: stop for it again\n                g.mainErrYaw, g.mainErrPitch = Tune.DrawTankAimError()"
+        },
+        {
+          "id": "tankgun_apply_main_err",
+          "desc": "Apply TankAimErrorRad offset to main gun aim",
+          "find": "        -- (0.03 rad past the limit still counts: the gun at its stop is that close.)\n        local effMinPitch = fixedMount and mMinPitch or MIN_PITCH",
+          "replace": "        wantYaw = wrapPi(wantYaw + (g.mainErrYaw or 0.0))\n        wantPitch = wantPitch + (g.mainErrPitch or 0.0)\n        -- (0.03 rad past the limit still counts: the gun at its stop is that close.)\n        local effMinPitch = fixedMount and mMinPitch or MIN_PITCH"
+        },
+        {
+          "id": "tankgun_laid_range_and_cooldown",
+          "desc": "Use configurable TankArmourRange/TankSoldierRange and TankFireCooldownScale",
+          "find": "    if aimGun then\n        laid = horizontal < (target.vehicle and ARMOUR_RANGE or SOLDIER_RANGE) and g.onAim > SETTLE",
+          "replace": "    if aimGun then\n        laid = horizontal < (target.vehicle and Tune.TankArmourRange() or Tune.TankSoldierRange()) and g.onAim > SETTLE"
+        },
+        {
+          "id": "tankgun_stop_to_fight_range",
+          "desc": "Limit tank stop-to-fight distance so tanks advance while firing on the move",
+          "find": "        if distance < (target.vehicle and STOP_ARMOUR or STOP_SOLDIER) and distance > 1 then",
+          "replace": "        if distance < Tune.TankStopRange(target.vehicle, STOP_ARMOUR, STOP_SOLDIER) and distance > 1 then"
+        },
+        {
+          "id": "tankgun_fire_cooldown_and_redraw",
+          "desc": "Scale main-gun fire cooldown and redraw aim error per shot",
+          "find": "    if laid and g.fireTimer <= 0 and not teamHold then\n        bot.action.fire = true\n        g.fireTimer = 2.0 + math.random()",
+          "replace": "    if laid and g.fireTimer <= 0 and not teamHold then\n        bot.action.fire = true\n        g.fireTimer = (2.0 + math.random()) * Tune.TankCooldownScale()\n        g.mainErrYaw, g.mainErrPitch = Tune.DrawTankAimError()"
+        }
+      ]
+    },
+    {
+      "path": "Server/Objectives/Director.lua",
+      "vanilla_sha256": "FA3A10BDC61BC7FE109B233F6DD5A6ADC5C4C4A1B3AD66B3D2536FA0A37072F2",
+      "hunks": [
+        {
+          "id": "director_require_tune",
+          "desc": "Require Tune in Director.lua",
+          "find": "local Vehicles = require('../Vehicles')",
+          "replace": "local Vehicles = require('../Vehicles')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "director_guard_budget",
+          "desc": "Use configurable MaxGuardRatio to prevent excessive backfield camping",
+          "find": "        local budget = math.min(n // 3, n - 1)\n        if singleFrontHeld and n >= 12 then\n            local maxAssault = math.max(10, math.min(13, math.ceil(n * 0.52)))\n            budget = math.min(n - 1, math.max(budget, n - maxAssault))\n        end",
+          "replace": "        local budget = Tune.GuardBudget(n, singleFrontHeld)"
+        },
+        {
+          "id": "director_guard_uncontested",
+          "desc": "Optionally skip assigning guards to safe uncontested backfield flags",
+          "find": "            for f = 1, nf do\n                if held(f) and guards[f] < guardCap(f) then",
+          "replace": "            for f = 1, nf do\n                if held(f) and guards[f] < guardCap(f) and (contested(f) or Tune.GuardUncontestedFlags()) then"
+        }
+      ]
+    },
+    {
+      "path": "Server/Objectives/Conquest.lua",
+      "vanilla_sha256": "346CF16CCBE2D434DCF60319F70CCA70A9B66583499DD4923091DAFD6790A2CA",
+      "hunks": [
+        {
+          "id": "conquest_require_tune",
+          "desc": "Require Tune in Conquest.lua",
+          "find": "local Points = require('Points')",
+          "replace": "local Points = require('Points')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "conquest_push_into_zone",
+          "desc": "Allow extra attackers to push into the capture zone instead of idling outside",
+          "find": "    if not inside and not Points.Secured(p, team) then\n        local mates = tick.insideByTeam[p.key] and tick.insideByTeam[p.key][team] or 0",
+          "replace": "    if not inside and not Points.Secured(p, team) and not Tune.PushIntoCaptureZone() then\n        local mates = tick.insideByTeam[p.key] and tick.insideByTeam[p.key][team] or 0"
+        },
+        {
+          "id": "conquest_flank_spread",
+          "desc": "Use configurable FlankRouteChance and earlier flank trigger distance to break shortest-path jams",
+          "find": "        local flankProb = crowdedLane and 0.65 or 0.50\n        if (centreDistance > 68 or (crowdedLane and centreDistance > 60)) and math.random() < flankProb then",
+          "replace": "        local flankProb, flankMinD, flankCrowdedD = Tune.FlankSettings(crowdedLane)\n        if (centreDistance > flankMinD or (crowdedLane and centreDistance > flankCrowdedD)) and math.random() < flankProb then"
+        }
+      ]
+    },
+    {
+      "path": "Server/Movement/Driving.lua",
+      "vanilla_sha256": "804A9FE7272EA91735BE3C9410447935517A138EE10321E65BE5F480D5FD54E1",
+      "hunks": [
+        {
+          "id": "driving_require_tune",
+          "desc": "Require Tune in Driving.lua",
+          "find": "local Flying = require('Flying')",
+          "replace": "local Flying = require('Flying')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "driving_unfreeze_parked_tanks",
+          "desc": "Prevent tanks from parking indefinitely in the backfield when a partial path ends far from the objective",
+          "find": "    local routeDone = d.path ~= nil and #d.path > 0 and d.waypoint > #d.path\n    local closer = goalDistance < d.bestGoal - 3 or goalDistance < 15\n    if closer or not d.stuckMark then\n        d.bestGoal = goalDistance\n    end\n    local movedFromMark = d.stuckMark and flat(position, d.stuckMark) or 0\n    local routeAdvanced = d.waypoint > d.markWaypoint + 1 and movedFromMark > 6\n    local deckMoving = sailing and (d.deckPath ~= nil or d.exitPoint ~= nil or d.shipClearPoint ~= nil) and movedFromMark > 4\n    if not d.routeStuck and (routeDone or not d.stuckMark or closer or routeAdvanced or deckMoving or (d.crew and movedFromMark > 6)) then",
+          "replace": "    local routeDone = d.path ~= nil and #d.path > 0 and d.waypoint > #d.path\n    if Tune.TankAdvanceWhenParked() and parked and not sailing and goalDistance > 25 then\n        d.parkedIdleTimer = (d.parkedIdleTimer or 0.0) + deltaTime\n        if d.parkedIdleTimer >= 5.0 then\n            d.parkedIdleTimer = 0.0\n            NavMesh:ClearObstaclesNear(position, 6.0)\n            d.path = nil\n            d.repathTimer = 0.0\n            d.narrowNext = not d.narrowNext\n        end\n    else\n        d.parkedIdleTimer = 0.0\n    end\n    local routeDoneAtGoal = routeDone and (not Tune.TankAdvanceWhenParked() or goalDistance <= 25)\n    local closer = goalDistance < d.bestGoal - 3 or goalDistance < 15\n    if closer or not d.stuckMark then\n        d.bestGoal = goalDistance\n    end\n    local movedFromMark = d.stuckMark and flat(position, d.stuckMark) or 0\n    local routeAdvanced = d.waypoint > d.markWaypoint + 1 and movedFromMark > 6\n    local deckMoving = sailing and (d.deckPath ~= nil or d.exitPoint ~= nil or d.shipClearPoint ~= nil) and movedFromMark > 4\n    if not d.routeStuck and (routeDoneAtGoal or not d.stuckMark or closer or routeAdvanced or deckMoving or (d.crew and movedFromMark > 6)) then"
+        },
+        {
+          "id": "driving_shorter_crew_hold",
+          "desc": "Shorten stationary crew hold from 20 s to 6 s when TankAdvanceWhenParked is enabled",
+          "find": "        if d.crew and not sailing and d.holds < 2 then\n            d.holds += 1\n            d.holdTimer, d.stuckTimer, d.reverseCount, d.reverseTimer, d.pivotTimer, d.progressTimer = 20.0, 0.0, 0, 0.0, 0.0, 0.0",
+          "replace": "        local maxHolds = Tune.TankAdvanceWhenParked() and 1 or 2\n        local holdDur = Tune.TankAdvanceWhenParked() and 6.0 or 20.0\n        if d.crew and not sailing and d.holds < maxHolds then\n            d.holds += 1\n            d.holdTimer, d.stuckTimer, d.reverseCount, d.reverseTimer, d.pivotTimer, d.progressTimer = holdDur, 0.0, 0, 0.0, 0.0, 0.0"
+        }
+      ]
+    },
+    {
+      "path": "Server/Movement/Navigator.lua",
+      "vanilla_sha256": "CAD48594C8D399122F815C87D93F3264B607D7B4D0A655EA687DBEADF21372F5",
+      "hunks": [
+        {
+          "id": "nav_require_tune",
+          "desc": "Require Tune in Navigator.lua",
+          "find": "local Perf = require('../Perf')",
+          "replace": "local Perf = require('../Perf')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "nav_reduce_squad_path_reuse",
+          "desc": "Reduce blind squad shortest-path reuse so bots fan out across alternate paths",
+          "find": "        if not moving and not nav.stuck and goalDistance > 10 then\n            reusedPath, reusedIdx = LocalNav.TryReuseSquadPath(bot, feet, goal)\n        end",
+          "replace": "        if not moving and not nav.stuck and goalDistance > 10 and Tune.ShouldReuseSquadPath(bot, nav) then\n            reusedPath, reusedIdx = LocalNav.TryReuseSquadPath(bot, feet, goal)\n        end"
+        }
+      ]
+    },
+    {
+      "path": "Server/Movement/Steering.lua",
+      "vanilla_sha256": "2C6159F79807AE358B1D805BC7034289367555D63072559E6B606992060D6242",
+      "hunks": [
+        {
+          "id": "steering_require_tune",
+          "desc": "Require Tune in Steering.lua",
+          "find": "local LocalNav = require('LocalNav')",
+          "replace": "local LocalNav = require('LocalNav')\nlocal Tune = require('../Tune')"
+        },
+        {
+          "id": "steering_cave_unstuck_mark",
+          "desc": "Immediately mark cave/rock snag obstacles on first long stuck and force immediate repath",
+          "find": "    if not repeated then\n        return\n    end\n    -- Feed repeated long-stuck chokepoints into LocalNav's ephemeral danger memory so flanking squads route around them.\n    LocalNav.NoteDangerSpot(bot.player.teamId, feet, 0.75)\n    local chokepoint = recent >= 2\n    -- Within 8 m of the goal itself: the goal is the trouble - on the bad-goal list (it is moved toward the bot).\n    local goal = bot.nav.goal\n    if goal and math.sqrt((goal.x - feet.x) ^ 2 + (goal.z - feet.z) ^ 2) < 8 then\n        BadGoals.Note(goal)\n    end\n    local at = feet + vector.create(dx * 2.5, 0, dz * 2.5)\n    -- Never poison an interactive doorway as a 10-minute solid obstacle.\n    if Doors.Near(feet, 2.0) or Doors.Near(at, 2.0) then\n        Stats.Add(\"navDoorBlocksAvoided\")\n        bot.nav.stuck = true\n        return\n    end\n    -- (Near an MCOM too: without a mark every re-plan leads back into the same wedge.)\n    bot.nav.stuck = true\n    -- By the water an obstacle mark would lift the water's own block with it: a hard block there instead.\n    if Water.Near(at) then\n        NavMesh:MarkHardBlocked(feet + vector.create(dx * 1.5, 0, dz * 1.5), chokepoint and 3.0 or 2.0, chokepoint and 600 or 90)\n    else\n        NavMesh:MarkObstacle(at, chokepoint and 2.0 or 1.0, chokepoint and 600 or 90)\n    end",
+          "replace": "    local caveBoost = Tune.CaveUnstuckBoost()\n    local inCave = caveBoost and anyHit(feet + vector.create(0, 1.4, 0), feet + vector.create(0, 12.0, 0))\n    if not repeated and not inCave then\n        return\n    end\n    -- Feed repeated or cave long-stuck chokepoints into LocalNav's danger memory so flanking squads route around them.\n    LocalNav.NoteDangerSpot(bot.player.teamId, feet, inCave and 1.25 or 0.75)\n    local chokepoint = recent >= 2\n    -- Within 8 m of the goal itself: the goal is the trouble - on the bad-goal list (it is moved toward the bot).\n    local goal = bot.nav.goal\n    if goal and math.sqrt((goal.x - feet.x) ^ 2 + (goal.z - feet.z) ^ 2) < 8 then\n        BadGoals.Note(goal)\n    end\n    local aheadDist = inCave and 1.4 or 2.5\n    local at = feet + vector.create(dx * aheadDist, 0, dz * aheadDist)\n    -- Never poison an interactive doorway as a 10-minute solid obstacle.\n    if Doors.Near(feet, 2.0) or Doors.Near(at, 2.0) then\n        Stats.Add(\"navDoorBlocksAvoided\")\n        bot.nav.stuck = true\n        return\n    end\n    -- (Near an MCOM too: without a mark every re-plan leads back into the same wedge.)\n    bot.nav.stuck = true\n    if inCave then\n        bot.nav.path = {}\n        bot.nav.retryTimer = 0\n    end\n    -- By the water an obstacle mark would lift the water's own block with it: a hard block there instead.\n    if Water.Near(at) then\n        NavMesh:MarkHardBlocked(feet + vector.create(dx * 1.5, 0, dz * 1.5), chokepoint and 3.0 or 2.0, chokepoint and 600 or 90)\n    else\n        local markRadius = inCave and 2.2 or (chokepoint and 2.0 or 1.0)\n        local markDur = inCave and 180 or (chokepoint and 600 or 90)\n        NavMesh:MarkObstacle(at, markRadius, markDur)\n    end"
+        },
+        {
+          "id": "steering_cave_detour_fallback",
+          "desc": "Force a wide lateral pull-out detour if long-stuck with no usable breadcrumb",
+          "find": "                for k = state.windowTimer > 0 and 0 or #state.crumbs, 1, -1 do\n                    local back = flatDistance(state.crumbs[k], feet)\n                    if back >= 5 and back <= 16 then\n                        state.backtrackTo = state.crumbs[k]\n                        state.backtrackTimer = 5.0\n                        state.detourTimer = 0.0\n                        Stats.Add(\"backtracks\")\n                        Log.Limited(\"backtrack\", string.format(\"%s: long stuck at [%.1f, %.1f, %.1f], %.0f m from the point - backing out %.1f m along its own way\",\n                            bot.name, feet.x, feet.y, feet.z, distance, back))\n                        break\n                    end\n                end",
+          "replace": "                local backed = false\n                for k = state.windowTimer > 0 and 0 or #state.crumbs, 1, -1 do\n                    local back = flatDistance(state.crumbs[k], feet)\n                    if back >= 5 and back <= 16 then\n                        state.backtrackTo = state.crumbs[k]\n                        state.backtrackTimer = 5.0\n                        state.detourTimer = 0.0\n                        backed = true\n                        Stats.Add(\"backtracks\")\n                        Log.Limited(\"backtrack\", string.format(\"%s: long stuck at [%.1f, %.1f, %.1f], %.0f m from the point - backing out %.1f m along its own way\",\n                            bot.name, feet.x, feet.y, feet.z, distance, back))\n                        break\n                    end\n                end\n                if not backed and state.windowTimer <= 0 and Tune.CaveUnstuckBoost() then\n                    state.detourYaw = (math.random() < 0.5 and -1 or 1) * 2.1\n                    state.detourTimer = 2.2\n                end"
+        }
+      ]
+    }
+  ]
+}

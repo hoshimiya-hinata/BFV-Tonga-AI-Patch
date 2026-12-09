@@ -1,0 +1,18 @@
+# Local runtime & user-specific state (never commit)
+backups/
+patcher_config.json
+custom_presets.json
+.scratch/
+tmp/
+*.log
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

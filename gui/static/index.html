@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tonga-Bots 调校台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="M12 2.5v4.5M12 17v4.5M2.5 12H7M17 12h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+          <circle cx="12" cy="12" r="2.2" fill="var(--accent)" />
+        </svg>
+        <span class="brand-title">Tonga-Bots 调校台</span>
+      </div>
+
+      <nav class="main-nav" aria-label="主导航">
+        <button type="button" class="nav-tab is-active" data-view="tune" data-label="参数调校">参数调校</button>
+        <button type="button" class="nav-tab" data-view="assets" data-label="资产对照表">资产对照表</button>
+        <button type="button" class="nav-tab" data-view="logs" data-label="对局统计">对局统计</button>
+        <button type="button" class="nav-tab" data-view="deploy" data-label="安装与还原">安装与还原</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="save-hint" id="dirtyHint" aria-live="polite"></span>
+        <button type="button" class="btn-primary" id="saveBtn">保存配置</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- View 1: Parameter Tuning Workbench -->
+    <section class="view is-active" id="view-tune" aria-label="参数调校工作台">
+      <div class="workbench-head">
+        <div class="workbench-title-group">
+          <h1>调整人机战斗、进点与反坦克行为</h1>
+          <p class="muted" id="installSummary">正在读取插件状态与当前配置...</p>
+        </div>
+
+        <div class="preset-bar-wrap">
+          <div class="preset-control" role="radiogroup" aria-label="难度预设" id="presetGroup"></div>
+          <button type="button" class="btn-secondary btn-compact" id="openSavePresetBtn">存为自定义预设</button>
+        </div>
+      </div>
+
+      <!-- Inline custom preset save form (hidden until clicked) -->
+      <div class="custom-preset-drawer" id="savePresetDrawer" hidden>
+        <div class="drawer-fields">
+          <label class="inline-field" for="customPresetName">
+            <span>预设名称</span>
+            <input type="text" id="customPresetName" maxlength="32" placeholder="例如 硫磺岛步兵爽玩" autocomplete="off" />
+          </label>
+          <label class="inline-field inline-field-wide" for="customPresetSub">
+            <span>说明（可选）</span>
+            <input type="text" id="customPresetSub" maxlength="80" placeholder="记录这套参数适用的地图或玩法" autocomplete="off" />
+          </label>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn-primary btn-compact" id="confirmSavePresetBtn">确认保存</button>
+          <button type="button" class="btn-secondary btn-compact" id="cancelSavePresetBtn">取消</button>
+        </div>
+      </div>
+
+      <div class="workbench-grid">
+        <!-- Left column: Live Tactical Range & Cone Visualizer -->
+        <aside class="visualizer-panel" aria-label="实时交战范围示意图">
+          <div class="visualizer-header">
+            <h2>交战与索敌剖面</h2>
+            <p class="muted" id="presetSubtitle">拖动右侧参数即可实时预览人机视野、射程与散布变化。</p>
+          </div>
+
+          <div class="radar-stage">
+            <svg id="tacticalSvg" viewBox="0 0 360 360" role="img" aria-label="AI 索敌视野与反坦克范围示意图">
+              <defs>
+                <pattern id="gridPat" width="30" height="30" patternUnits="userSpaceOnUse">
+                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="rgba(20,25,28,0.06)" stroke-width="1" />
+                </pattern>
+              </defs>
+              <rect x="0" y="0" width="360" height="360" fill="url(#gridPat)" />
+              <g id="svgRings"></g>
+              <g id="svgSectors"></g>
+              <g id="svgOrigin"></g>
+            </svg>
+          </div>
+
+          <dl class="legend-list" id="radarReadout"></dl>
+
+          <div class="chat-hint">
+            <p class="muted">局内热切命令：在聊天框输入 <strong id="chatCmdPreview">!bots preset balanced</strong> 或 <strong>!bots stats</strong> 查看本局命中与反坦计数。</p>
+          </div>
+        </aside>
+
+        <!-- Right column: Category Tabs + Controls -->
+        <div class="controls-column">
+          <div class="category-bar" role="tablist" aria-label="参数分类" id="categoryTabs"></div>
+
+          <div class="category-meta">
+            <div class="category-copy">
+              <h2 id="catTitle">步兵枪法与反应</h2>
+              <p class="muted" id="catDesc"></p>
+            </div>
+            <label class="search-field" for="paramSearch">
+              <span class="sr-only">搜索参数</span>
+              <input type="search" id="paramSearch" placeholder="按中文名或参数名筛选..." autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="param-list" id="paramList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 2: BFV Weapon & Gadget English-Chinese Asset Catalog -->
+    <section class="view" id="view-assets" aria-label="武器与道具中英文资产对照表">
+      <div class="section-head">
+        <div>
+          <h1>战地 5 武器与道具中英文资产对照表</h1>
+          <p class="muted">查询真实引擎英文资产名与中文名称，并可直接一键加入或移出 AI 禁用名单（改完后点右上角「保存配置」生效）。</p>
+        </div>
+        <label class="search-field" for="assetSearch">
+          <span class="sr-only">搜索武器或道具</span>
+          <input type="search" id="assetSearch" placeholder="搜中文名或英文名，如 铁拳 / Type_2A..." autocomplete="off" />
+        </label>
+      </div>
+
+      <div class="category-bar" role="tablist" aria-label="资产分组" id="assetGroupTabs"></div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>中文名称</th>
+              <th>完整英文资产名</th>
+              <th>推荐禁用关键字</th>
+              <th>分类 / 装备槽</th>
+              <th class="num">禁止 AI 使用</th>
+            </tr>
+          </thead>
+          <tbody id="assetsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- View 3: TONGA Match Telemetry Logs -->
+    <section class="view" id="view-logs" aria-label="对局统计日志">
+      <div class="section-head">
+        <div>
+          <h1>近期对局命中与反坦克统计</h1>
+          <p class="muted" id="logDirText">读取 %APPDATA%\TONGA\logs 中的历史对局记录，用于量化对比削弱效果。</p>
+        </div>
+        <button type="button" class="btn-secondary" id="refreshLogsBtn">重新扫描日志</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="logsTable">
+          <thead>
+            <tr>
+              <th>日志文件</th>
+              <th>记录时间</th>
+              <th>当时预设</th>
+              <th class="num">步兵命中率</th>
+              <th class="num">40 至 80 m</th>
+              <th class="num">超过 80 m</th>
+              <th class="num">火箭发射</th>
+              <th class="num">刺雷冲锋</th>
+              <th class="num">载具受击</th>
+              <th class="num">并发拦截</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- View 4: Patch Install, Verification & Rollback -->
+    <section class="view" id="view-deploy" aria-label="补丁安装与原版还原">
+      <div class="section-head">
+        <div>
+          <h1>部署补丁与管理原版备份</h1>
+          <p class="muted">首次安装前会自动备份全部原版脚本。上游文件改动导致锚点不匹配时将中止写入，避免破坏插件。</p>
+        </div>
+      </div>
+
+      <div class="deploy-bar">
+        <label class="path-field" for="targetDirInput">
+          <span>Tonga-Bots 插件目录</span>
+          <input type="text" id="targetDirInput" placeholder="例如 D:\Program Files\steam\steamapps\common\Battlefield V\plugins\Tonga-Bots" />
+        </label>
+        <button type="button" class="btn-secondary" id="applyPathBtn">校验目录</button>
+      </div>
+
+      <div class="deploy-actions">
+        <div class="deploy-status-copy">
+          <h2 id="deployHeadline">检查状态中...</h2>
+          <p class="muted" id="deploySubline"></p>
+        </div>
+        <div class="deploy-cta-group">
+          <button type="button" class="btn-primary" id="installBtn">安装并应用补丁</button>
+          <button type="button" class="btn-danger" id="uninstallBtn">还原至纯净原版</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>插件文件</th>
+              <th>校验状态</th>
+              <th class="num">补丁节点</th>
+              <th>当前文件 SHA-256 摘要</th>
+            </tr>
+          </thead>
+          <tbody id="filesBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
